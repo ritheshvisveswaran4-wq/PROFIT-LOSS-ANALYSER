@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Business Profit & Loss Analyser</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #ffffff; --bg2: #f5f5f3; --bg3: #efefec;
+      --text: #1a1a18; --text2: #6b6b67; --text3: #9b9b96;
+      --border: rgba(0,0,0,0.12); --border2: rgba(0,0,0,0.2);
+      --radius: 8px; --radius-lg: 12px;
+      --pos: #1D9E75; --neg: #D85A30;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1c1a; --bg2: #252523; --bg3: #2e2e2b;
+        --text: #f0f0ec; --text2: #9b9b96; --text3: #6b6b67;
+        --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.2);
+      }
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg3); color: var(--text); min-height: 100vh; }
+    .container { max-width: 900px; margin: 0 auto; padding: 1.5rem; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 8px; }
+    header h1 { font-size: 20px; font-weight: 600; }
+    header span { font-size: 13px; color: var(--text2); }
+    .nav { display: flex; gap: 8px; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    .nav button { padding: 7px 18px; border-radius: var(--radius); border: 0.5px solid var(--border2); background: transparent; color: var(--text2); font-size: 13px; cursor: pointer; transition: all .15s; }
+    .nav button.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+    .nav button:hover:not(.active) { background: var(--bg2); color: var(--text); }
+    .section { display: none; }
+    .section.active { display: block; }
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px,1fr)); gap: 12px; margin-bottom: 1.5rem; }
+    .metric { background: var(--bg2); border-radius: var(--radius); padding: 1rem; }
+    .metric .label { font-size: 11px; color: var(--text2); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+    .metric .value { font-size: 22px; font-weight: 600; }
+    .pos { color: var(--pos); } .neg { color: var(--neg); }
+    .card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1.25rem; margin-bottom: 1rem; }
+    .card h3 { font-size: 13px; font-weight: 500; color: var(--text2); margin-bottom: 1rem; text-transform: uppercase; letter-spacing: .04em; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 12px; color: var(--text2); }
+    .form-group input, .form-group select { padding: 9px 12px; border-radius: var(--radius); border: 0.5px solid var(--border2); background: var(--bg2); color: var(--text); font-size: 14px; outline: none; }
+    .form-group input:focus, .form-group select:focus { border-color: var(--text); }
+    .btn-primary { background: var(--text); color: var(--bg); border: none; padding: 10px 22px; border-radius: var(--radius); font-size: 14px; cursor: pointer; margin-top: 14px; }
+    .btn-primary:hover { opacity: .85; }
+    .btn-secondary { background: transparent; color: var(--text); border: 0.5px solid var(--border2); padding: 9px 20px; border-radius: var(--radius); font-size: 13px; cursor: pointer; }
+    .btn-secondary:hover { background: var(--bg2); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th { text-align: left; padding: 8px 12px; background: var(--bg2); color: var(--text2); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+    td { padding: 9px 12px; border-top: 0.5px solid var(--border); }
+    tr:hover td { background: var(--bg2); }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: var(--radius); font-size: 11px; font-weight: 600; }
+    .badge-success { background: #E1F5EE; color: #0F6E56; }
+    .badge-danger { background: #FAECE7; color: #993C1D; }
+    .upload-zone { border: 2px dashed var(--border2); border-radius: var(--radius-lg); padding: 2.5rem; text-align: center; color: var(--text2); font-size: 14px; cursor: pointer; transition: all .15s; }
+    .upload-zone:hover { border-color: var(--text); color: var(--text); background: var(--bg2); }
+    .upload-icon { font-size: 32px; margin-bottom: 10px; }
+    .ai-box { background: var(--bg2); border-radius: var(--radius); padding: 1rem 1.25rem; font-size: 14px; line-height: 1.75; min-height: 80px; color: var(--text); }
+    .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--border2); border-top-color: var(--text); border-radius: 50%; animation: spin .6s linear infinite; vertical-align: middle; margin-right: 6px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .ai-btn-group { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+    .chart-wrap { position: relative; width: 100%; }
+    pre { background: var(--bg2); padding: 12px; border-radius: var(--radius); font-size: 12px; overflow: auto; line-height: 1.6; margin-top: 10px; color: var(--text); }
+    .row-flex { display: flex; justify-content: space-between; align-items: center; margin-bottom: .75rem; }
+    select.period-sel { padding: 6px 12px; border-radius: var(--radius); border: 0.5px solid var(--border2); background: var(--bg2); color: var(--text); font-size: 13px; }
+    #fileInput { display: none; }
+    .del-btn { cursor: pointer; color: var(--text2); font-size: 13px; padding: 2px 6px; border-radius: 4px; }
+    .del-btn:hover { color: var(--neg); background: rgba(216,90,48,0.1); }
+    .csv-success { color: var(--pos); font-size: 13px; margin-top: 10px; }
+    @media (max-width: 600px) {
+      .form-grid { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>📊 Profit & Loss Analyser</h1>
+    <span>Business Financial Dashboard</span>
+  </header>
+
+  <div class="nav">
+    <button class="active" onclick="showSection('dashboard',this)">Dashboard</button>
+    <button onclick="showSection('entry',this)">Add Entry</button>
+    <button onclick="showSection('upload',this)">Import CSV</button>
+    <button onclick="showSection('compare',this)">Comparison</button>
+    <button onclick="showSection('ai',this)">AI Insights ✦</button>
+    <button onclick="exportData()" style="margin-left:auto;">Export CSV ↓</button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dashboard" class="section active">
+    <div class="row-flex">
+      <span style="font-size:13px;color:var(--text2);">Financial overview</span>
+      <select class="period-sel" id="period" onchange="renderDashboard()">
+        <option value="all">All time</option>
+        <option value="2024">2024</option>
+        <option value="2025">2025</option>
+        <option value="2026">2026</option>
+      </select>
+    </div>
+    <div class="metrics" id="metricsRow"></div>
+    <div class="card">
+      <h3>Revenue vs Expenses</h3>
+      <div class="chart-wrap" style="height:230px;"><canvas id="barChart" role="img" aria-label="Monthly revenue and expenses bar chart">Revenue and expense data by month.</canvas></div>
+    </div>
+    <div class="card">
+      <h3>Profit trend</h3>
+      <div class="chart-wrap" style="height:190px;"><canvas id="lineChart" role="img" aria-label="Monthly profit trend line chart">Monthly profit trend.</canvas></div>
+    </div>
+    <div class="card">
+      <h3>Recent entries</h3>
+      <div id="recentTable"></div>
+    </div>
+  </div>
+
+  <!-- ENTRY -->
+  <div id="entry" class="section">
+    <div class="card">
+      <h3>Add new entry</h3>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>Month</label>
+          <select id="entryMonth">
+            <option>Jan</option><option>Feb</option><option>Mar</option><option>Apr</option><option>May</option><option>Jun</option><option>Jul</option><option>Aug</option><option>Sep</option><option>Oct</option><option>Nov</option><option>Dec</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Year</label>
+          <input type="number" id="entryYear" value="2025" min="2000" max="2099"/>
+        </div>
+        <div class="form-group">
+          <label>Revenue (₹)</label>
+          <input type="number" id="entryRevenue" placeholder="0"/>
+        </div>
+        <div class="form-group">
+          <label>Expenses (₹)</label>
+          <input type="number" id="entryExpenses" placeholder="0"/>
+        </div>
+        <div class="form-group" style="grid-column:1/-1;">
+          <label>Category / Notes</label>
+          <input type="text" id="entryNote" placeholder="e.g. Product sales, Rent, Salaries…"/>
+        </div>
+      </div>
+      <button class="btn-primary" onclick="addEntry()">Add entry</button>
+    </div>
+    <div class="card">
+      <h3>All entries</h3>
+      <div id="entryTable"></div>
+    </div>
+  </div>
+
+  <!-- UPLOAD -->
+  <div id="upload" class="section">
+    <div class="card">
+      <h3>Import CSV file</h3>
+      <div class="upload-zone" onclick="document.getElementById('fileInput').click()">
+        <div class="upload-icon">⬆</div>
+        <div style="font-weight:600;margin-bottom:6px;">Click to upload your CSV file</div>
+        <div style="font-size:12px;">Expected columns: Month, Year, Revenue, Expenses, Notes</div>
+      </div>
+      <input type="file" id="fileInput" accept=".csv" onchange="handleCSV(event)"/>
+      <div id="csvStatus"></div>
+      <div style="margin-top:1.25rem;">
+        <div style="font-size:12px;color:var(--text2);margin-bottom:6px;">Sample CSV format:</div>
+        <pre>Month,Year,Revenue,Expenses,Notes
+Jan,2025,120000,80000,Product sales
+Feb,2025,135000,85000,Services
+Mar,2025,118000,79000,Product sales</pre>
+        <button class="btn-secondary" style="margin-top:10px;" onclick="downloadSample()">Download sample CSV</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPARE -->
+  <div id="compare" class="section">
+    <div class="card">
+      <h3>Year-over-year profit comparison</h3>
+      <div class="chart-wrap" style="height:270px;"><canvas id="compareChart" role="img" aria-label="Year over year profit comparison">Year comparison chart.</canvas></div>
+    </div>
+    <div class="card">
+      <h3>Monthly breakdown</h3>
+      <div id="compareTable" style="overflow-x:auto;"></div>
+    </div>
+  </div>
+
+  <!-- AI -->
+  <div id="ai" class="section">
+    <div class="card">
+      <h3>AI-powered insights ✦</h3>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:1rem;">Get intelligent analysis of your P&L data powered by Claude AI.</p>
+      <div class="ai-btn-group">
+        <button class="btn-secondary" onclick="getInsight('summary')">Business summary</button>
+        <button class="btn-secondary" onclick="getInsight('trend')">Trend analysis</button>
+        <button class="btn-secondary" onclick="getInsight('advice')">Improvement tips</button>
+        <button class="btn-secondary" onclick="getInsight('forecast')">Forecast next month</button>
+      </div>
+      <div id="aiResult" class="ai-box">Click any button above to get AI-powered insights about your business data.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+let entries = [
+  {month:'Jan',year:2024,revenue:95000,expenses:70000,note:'Product sales'},
+  {month:'Feb',year:2024,revenue:108000,expenses:74000,note:'Services'},
+  {month:'Mar',year:2024,revenue:112000,expenses:78000,note:'Product sales'},
+  {month:'Apr',year:2024,revenue:98000,expenses:71000,note:'Mixed'},
+  {month:'May',year:2024,revenue:130000,expenses:82000,note:'Product launch'},
+  {month:'Jun',year:2024,revenue:125000,expenses:80000,note:'Services'},
+  {month:'Jul',year:2025,revenue:140000,expenses:88000,note:'Q3 start'},
+  {month:'Aug',year:2025,revenue:155000,expenses:92000,note:'Growth'},
+  {month:'Sep',year:2025,revenue:148000,expenses:89000,note:'Services'},
+  {month:'Oct',year:2025,revenue:162000,expenses:95000,note:'Strong quarter'},
+  {month:'Nov',year:2025,revenue:170000,expenses:99000,note:'Holiday boost'},
+  {month:'Dec',year:2025,revenue:180000,expenses:103000,note:'Year end'},
+];
+let barChartInst, lineChartInst, compareChartInst;
+
+function fmt(n){ return '₹'+Math.round(n).toLocaleString('en-IN'); }
+
+function getFiltered(){
+  const p = document.getElementById('period').value;
+  return p==='all' ? entries : entries.filter(e=>String(e.year)===p);
+}
+
+function renderDashboard(){
+  const data = getFiltered();
+  const totRev = data.reduce((s,e)=>s+e.revenue,0);
+  const totExp = data.reduce((s,e)=>s+e.expenses,0);
+  const totProfit = totRev - totExp;
+  const margin = totRev>0?(totProfit/totRev*100).toFixed(1):0;
+
+  document.getElementById('metricsRow').innerHTML = `
+    <div class="metric"><div class="label">Total Revenue</div><div class="value pos">${fmt(totRev)}</div></div>
+    <div class="metric"><div class="label">Total Expenses</div><div class="value neg">${fmt(totExp)}</div></div>
+    <div class="metric"><div class="label">Net Profit</div><div class="value ${totProfit>=0?'pos':'neg'}">${fmt(totProfit)}</div></div>
+    <div class="metric"><div class="label">Profit Margin</div><div class="value ${margin>=0?'pos':'neg'}">${margin}%</div></div>
+  `;
+
+  const byMonth = {};
+  data.forEach(e=>{
+    const k=e.month+' '+e.year;
+    if(!byMonth[k]) byMonth[k]={rev:0,exp:0};
+    byMonth[k].rev+=e.revenue; byMonth[k].exp+=e.expenses;
+  });
+  const keys = Object.keys(byMonth).sort((a,b)=>{
+    const [ma,ya]=a.split(' '); const [mb,yb]=b.split(' ');
+    return ya!==yb?ya-yb:MONTHS.indexOf(ma)-MONTHS.indexOf(mb);
+  });
+  const revs=keys.map(k=>byMonth[k].rev);
+  const exps=keys.map(k=>byMonth[k].exp);
+  const profits=keys.map(k=>byMonth[k].rev-byMonth[k].exp);
+
+  if(barChartInst) barChartInst.destroy();
+  barChartInst = new Chart(document.getElementById('barChart'),{
+    type:'bar',
+    data:{labels:keys,datasets:[
+      {label:'Revenue',data:revs,backgroundColor:'#1D9E75',borderRadius:3},
+      {label:'Expenses',data:exps,backgroundColor:'#D85A30',borderRadius:3}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{font:{size:11}}}},
+      scales:{x:{ticks:{font:{size:11},maxRotation:45,autoSkip:false}},
+        y:{ticks:{callback:v=>'₹'+(v/1000).toFixed(0)+'k',font:{size:11}}}}
+    }
+  });
+
+  if(lineChartInst) lineChartInst.destroy();
+  lineChartInst = new Chart(document.getElementById('lineChart'),{
+    type:'line',
+    data:{labels:keys,datasets:[{label:'Net Profit',data:profits,borderColor:'#378ADD',backgroundColor:'rgba(55,138,221,0.08)',tension:0.35,pointRadius:3,fill:true}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{font:{size:11}}}},
+      scales:{x:{ticks:{font:{size:11},maxRotation:45,autoSkip:false}},
+        y:{ticks:{callback:v=>'₹'+(v/1000).toFixed(0)+'k',font:{size:11}}}}
+    }
+  });
+
+  const recent=[...entries].reverse().slice(0,6);
+  document.getElementById('recentTable').innerHTML=`<table>
+    <tr><th>Month</th><th>Revenue</th><th>Expenses</th><th>Profit</th><th>Status</th></tr>
+    ${recent.map(e=>{const p=e.revenue-e.expenses;return`<tr><td>${e.month} ${e.year}</td><td class="pos">${fmt(e.revenue)}</td><td class="neg">${fmt(e.expenses)}</td><td class="${p>=0?'pos':'neg'}">${fmt(p)}</td><td><span class="badge ${p>=0?'badge-success':'badge-danger'}">${p>=0?'Profit':'Loss'}</span></td></tr>`}).join('')}
+  </table>`;
+
+  renderCompare();
+  renderEntryList();
+}
+
+function renderCompare(){
+  const years=[...new Set(entries.map(e=>e.year))].sort();
+  const colors=['#378ADD','#1D9E75','#BA7517','#D85A30'];
+  const datasets=years.map((y,i)=>({
+    label:String(y),
+    data:MONTHS.map(m=>{const r=entries.filter(e=>e.month===m&&e.year===y);return r.reduce((s,e)=>s+(e.revenue-e.expenses),0)||null;}),
+    borderColor:colors[i%colors.length],backgroundColor:'transparent',tension:0.35,pointRadius:3,spanGaps:true
+  }));
+  if(compareChartInst) compareChartInst.destroy();
+  compareChartInst=new Chart(document.getElementById('compareChart'),{
+    type:'line',data:{labels:MONTHS,datasets},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{font:{size:11}}}},
+      scales:{x:{ticks:{font:{size:11}}},y:{ticks:{callback:v=>'₹'+(v/1000).toFixed(0)+'k',font:{size:11}}}}
+    }
+  });
+  let html='<table><tr><th>Month</th>';
+  years.forEach(y=>html+=`<th>${y} Profit</th>`);
+  html+='</tr>';
+  MONTHS.forEach(m=>{
+    html+=`<tr><td>${m}</td>`;
+    years.forEach(y=>{
+      const r=entries.filter(e=>e.month===m&&e.year===y);
+      const p=r.reduce((s,e)=>s+(e.revenue-e.expenses),0);
+      html+=`<td class="${r.length?(p>0?'pos':'neg'):''}">${r.length?fmt(p):'—'}</td>`;
+    });
+    html+='</tr>';
+  });
+  document.getElementById('compareTable').innerHTML=html+'</table>';
+}
+
+function renderEntryList(){
+  const sorted=[...entries].reverse();
+  document.getElementById('entryTable').innerHTML=`<table>
+    <tr><th>Month</th><th>Revenue</th><th>Expenses</th><th>Profit</th><th>Notes</th><th></th></tr>
+    ${sorted.map((e,i)=>{const p=e.revenue-e.expenses;return`<tr><td>${e.month} ${e.year}</td><td class="pos">${fmt(e.revenue)}</td><td class="neg">${fmt(e.expenses)}</td><td class="${p>=0?'pos':'neg'}">${fmt(p)}</td><td style="font-size:12px;color:var(--text2);">${e.note||''}</td><td><span class="del-btn" onclick="deleteEntry(${entries.length-1-i})" title="Delete">✕</span></td></tr>`}).join('')}
+  </table>`;
+}
+
+function addEntry(){
+  const m=document.getElementById('entryMonth').value;
+  const y=parseInt(document.getElementById('entryYear').value)||2025;
+  const r=parseFloat(document.getElementById('entryRevenue').value)||0;
+  const ex=parseFloat(document.getElementById('entryExpenses').value)||0;
+  const n=document.getElementById('entryNote').value;
+  if(!r&&!ex){alert('Please enter Revenue or Expenses.');return;}
+  entries.push({month:m,year:y,revenue:r,expenses:ex,note:n});
+  document.getElementById('entryRevenue').value='';
+  document.getElementById('entryExpenses').value='';
+  document.getElementById('entryNote').value='';
+  renderEntryList();
+  alert('Entry added successfully!');
+}
+
+function deleteEntry(idx){
+  if(confirm('Delete this entry?')){entries.splice(idx,1);renderDashboard();}
+}
+
+function handleCSV(e){
+  const file=e.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    const lines=ev.target.result.split('\n').filter(l=>l.trim());
+    const header=lines[0].toLowerCase().split(',').map(h=>h.trim());
+    let added=0;
+    for(let i=1;i<lines.length;i++){
+      const cols=lines[i].split(',').map(c=>c.trim());
+      const obj={};header.forEach((h,j)=>obj[h]=cols[j]);
+      if(obj.month&&obj.year&&(obj.revenue||obj.expenses)){
+        entries.push({month:obj.month,year:parseInt(obj.year),revenue:parseFloat(obj.revenue)||0,expenses:parseFloat(obj.expenses)||0,note:obj.notes||''});
+        added++;
+      }
+    }
+    document.getElementById('csvStatus').innerHTML=`<div class="csv-success">✓ ${added} rows imported successfully!</div>`;
+    renderDashboard();
+  };
+  reader.readAsText(file);
+}
+
+function downloadSample(){
+  const csv='Month,Year,Revenue,Expenses,Notes\nJan,2025,120000,80000,Product sales\nFeb,2025,135000,85000,Services\nMar,2025,118000,79000,Product sales\nApr,2025,142000,91000,Online orders\n';
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);a.download='sample_pl.csv';a.click();
+}
+
+function exportData(){
+  const rows=['Month,Year,Revenue,Expenses,Profit,Notes'];
+  entries.forEach(e=>rows.push(`${e.month},${e.year},${e.revenue},${e.expenses},${e.revenue-e.expenses},${e.note||''}`));
+  const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent(rows.join('\n'));a.download='profit_loss_export.csv';a.click();
+}
+
+async function getInsight(type){
+  const box=document.getElementById('aiResult');
+  box.innerHTML='<span class="spinner"></span> Analysing your data with AI…';
+  const totRev=entries.reduce((s,e)=>s+e.revenue,0);
+  const totExp=entries.reduce((s,e)=>s+e.expenses,0);
+  const totProfit=totRev-totExp;
+  const margin=(totRev>0?totProfit/totRev*100:0).toFixed(1);
+  const recent=entries.slice(-3).map(e=>`${e.month} ${e.year}: Rev ₹${e.revenue}, Exp ₹${e.expenses}`).join('; ');
+  const years=[...new Set(entries.map(e=>e.year))];
+  const summary=`Business has ${entries.length} monthly entries across ${years.join(', ')}. Total Revenue: ₹${totRev.toLocaleString()}, Total Expenses: ₹${totExp.toLocaleString()}, Net Profit: ₹${totProfit.toLocaleString()}, Profit Margin: ${margin}%. Recent 3 months: ${recent}.`;
+  const prompts={
+    summary:`Analyse this business P&L data and give a concise executive summary in 3-4 sentences: ${summary}`,
+    trend:`Identify key trends and patterns in this business P&L data. What is improving or declining?: ${summary}`,
+    advice:`Based on this P&L data, provide 4 specific actionable tips to increase profitability: ${summary}`,
+    forecast:`Based on the trend in this P&L data, forecast next month's revenue, expenses, and profit with brief reasoning: ${summary}`
+  };
+  try{
+    const res=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,messages:[{role:'user',content:prompts[type]}]})
+    });
+    const data=await res.json();
+    const text=data.content?.map(c=>c.text||'').join('')||'No response received.';
+    box.innerHTML=text.replace(/\n/g,'<br>');
+  }catch(err){
+    box.innerHTML='<span style="color:var(--neg);">Could not connect to AI. Make sure you are online and try again.</span>';
+  }
+}
+
+function showSection(id,btn){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  if(btn) btn.classList.add('active');
+  if(id==='dashboard') renderDashboard();
+}
+
+renderDashboard();
+</script>
+</body>
+</html>
